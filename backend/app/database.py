@@ -1,6 +1,6 @@
 """MongoDB-backed persistence compatibility for the existing application."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Iterable
 
@@ -39,7 +39,14 @@ def _column_key(expression):
 
 
 def _expression_value(expression):
+    expression_type = expression.__class__.__name__
+    if expression_type == "True_":
+        return True
+    if expression_type == "False_":
+        return False
     right = getattr(expression, "right", None)
+    if right is not None and right.__class__.__name__ in ("True_", "False_"):
+        return right.__class__.__name__ == "True_"
     if hasattr(right, "value"):
         return right.value
     return getattr(expression, "value", None)
@@ -67,14 +74,19 @@ def _matches_expression(document, expression):
     value = _expression_value(expression)
     operator = _operator_name(expression)
 
-    if operator in ("eq", "is"):
+    if operator in ("eq", "is", "is_"):
         if value is None:
             return actual is None
         return actual == value
-    if operator in ("ne", "is_not"):
+    if operator in ("ne", "is_not", "is_not"):
         if value is None:
             return actual is not None
         return actual != value
+    if isinstance(actual, datetime) and isinstance(value, datetime):
+        if actual.tzinfo is None and value.tzinfo is not None:
+            actual = actual.replace(tzinfo=timezone.utc)
+        elif actual.tzinfo is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
     if operator in ("lt",):
         return actual is not None and actual < value
     if operator in ("le",):
@@ -186,12 +198,14 @@ class MongoSession:
         self.database = self.client[settings.MONGODB_DATABASE]
         self.pending = []
         self.deleted = []
+        self.known = []
 
     def query(self, *entities):
         return MongoQuery(self, entities)
 
     def add(self, instance):
         self.pending.append(instance)
+        self.known.append(instance)
 
     def add_all(self, instances):
         for instance in instances:
@@ -225,6 +239,21 @@ class MongoSession:
             if collection_name:
                 self.database[collection_name].delete_one({"id": getattr(instance, "id", None)})
         self.deleted = []
+        seen = set()
+        for instance in self.known:
+            collection_name = getattr(instance, "__tablename__", None)
+            instance_id = getattr(instance, "id", None)
+            identity = (collection_name, instance_id)
+            if not collection_name or instance_id is None or identity in seen:
+                continue
+            seen.add(identity)
+            if collection_name and instance_id is not None:
+                self.database[collection_name].replace_one(
+                    {"id": instance_id},
+                    self._serialize(instance),
+                    upsert=True,
+                )
+        self.known = []
 
     def rollback(self):
         self.pending = []
@@ -261,6 +290,7 @@ class MongoSession:
         for column in inspect(model).columns:
             kwargs[column.key] = document.get(column.key)
         instance = model(**kwargs)
+        self.known.append(instance)
         if depth < 2:
             self._hydrate_relationships(instance, depth)
         return instance
@@ -268,6 +298,34 @@ class MongoSession:
     def _hydrate_relationships(self, instance, depth=0):
         model = instance.__class__
         tablename = model.__tablename__
+
+        if depth < 2:
+            for relation in inspect(model).relationships:
+                if not relation.uselist:
+                    continue
+                target = relation.mapper.class_
+                foreign_key = f"{tablename[:-1] if tablename.endswith('s') else tablename}_id"
+                foreign_key_candidates = [foreign_key]
+                if tablename == "fee_notices":
+                    foreign_key_candidates = ["fee_notice_id"]
+                if tablename == "test_submissions":
+                    foreign_key_candidates = ["test_id", "submission_id"]
+                documents = []
+                for candidate in foreign_key_candidates:
+                    documents.extend(
+                        self.database[target.__tablename__].find({candidate: getattr(instance, "id", None)})
+                    )
+                if documents:
+                    hydrated = []
+                    seen = set()
+                    for document in documents:
+                        document_id = document.get("id")
+                        if document_id in seen:
+                            continue
+                        seen.add(document_id)
+                        document.pop("_id", None)
+                        hydrated.append(self._hydrate(target, document, depth + 1))
+                    setattr(instance, relation.key, hydrated)
 
         for column in inspect(model).columns:
             name = column.key

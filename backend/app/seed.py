@@ -80,51 +80,52 @@ def seed_initial_data(db: Session) -> None:
         )
         db.flush()
 
-        if db.query(Subject).count() == 0:
-            dbms = Subject(
-                code="CS501",
-                name="Database Management Systems",
-                department="Computer Science",
-                semester=5,
-                created_by=faculty.id,
-            )
-            os_subj = Subject(
-                code="CS502",
-                name="Operating Systems",
-                department="Computer Science",
-                semester=5,
-                created_by=faculty.id,
-            )
-            db.add_all([dbms, os_subj])
-            db.flush()
+    if db.query(Subject).count() == 0:
+        faculty = db.query(User).filter(User.email == "faculty@college.edu").first()
+        dbms = Subject(
+            code="CS501",
+            name="Database Management Systems",
+            department="Computer Science",
+            semester=5,
+            created_by=faculty.id if faculty else None,
+        )
+        os_subj = Subject(
+            code="CS502",
+            name="Operating Systems",
+            department="Computer Science",
+            semester=5,
+            created_by=faculty.id if faculty else None,
+        )
+        db.add_all([dbms, os_subj])
+        db.flush()
 
-            db.add_all(
-                [
-                    Topic(
-                        subject_id=dbms.id,
-                        name="ER Modeling & Relational Schema",
-                        unit_number=1,
-                        description="Entity-Relationship diagrams and relational algebra",
-                    ),
-                    Topic(
-                        subject_id=dbms.id,
-                        name="Database Normalization",
-                        unit_number=2,
-                        description="Functional dependencies, 1NF, 2NF, 3NF, and BCNF",
-                    ),
-                    Topic(
-                        subject_id=dbms.id,
-                        name="Transactions & Concurrency Control",
-                        unit_number=3,
-                        description="ACID properties, locking protocols, serializability",
-                    ),
-                    Topic(
-                        subject_id=os_subj.id,
-                        name="CPU Scheduling & Deadlocks",
-                        unit_number=2,
-                        description="Scheduling algorithms, Banker's algorithm, deadlock handling",
-                    ),
-                ]
-            )
+        db.add_all(
+            [
+                Topic(
+                    subject_id=dbms.id,
+                    name="ER Modeling & Relational Schema",
+                    unit_number=1,
+                    description="Entity-Relationship diagrams and relational algebra",
+                ),
+                Topic(
+                    subject_id=dbms.id,
+                    name="Database Normalization",
+                    unit_number=2,
+                    description="Functional dependencies, 1NF, 2NF, 3NF, and BCNF",
+                ),
+                Topic(
+                    subject_id=dbms.id,
+                    name="Transactions & Concurrency Control",
+                    unit_number=3,
+                    description="ACID properties, locking protocols, serializability",
+                ),
+                Topic(
+                    subject_id=os_subj.id,
+                    name="CPU Scheduling & Deadlocks",
+                    unit_number=2,
+                    description="Scheduling algorithms, Banker's algorithm, deadlock handling",
+                ),
+            ]
+        )
 
     db.commit()

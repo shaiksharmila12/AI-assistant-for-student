@@ -2,7 +2,7 @@
 
 **AI Document Intelligence and Question Answering System for College Learning and Student Services**
 
-A complete, full-stack web application built with **React + Vite + Tailwind CSS + Recharts** on the frontend and **FastAPI + SQLite/SQLAlchemy + Docling + ChromaDB + RAG** on the backend.
+A complete, full-stack web application built with **React + Vite + Tailwind CSS + Recharts** on the frontend and **FastAPI + MongoDB + Docling + ChromaDB + RAG** on the backend.
 
 ---
 
@@ -114,6 +114,14 @@ copy .env.example .env
 ```
 
 Edit `backend/.env` and configure your AI credentials (never commit `.env` or hardcode keys):
+
+- Configure MongoDB persistence:
+  ```env
+  MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>/<database>?retryWrites=true&w=majority
+  MONGODB_DATABASE=college_ai
+  ```
+  For MongoDB Atlas, create a database user restricted to the application database, allow the required network access, and URL-encode any special characters in the password.
+  Do not reuse or commit a database password that has been exposed in logs, screenshots, chat, or source control. Rotate exposed Atlas credentials and update `backend/.env`.
 
 - **Option A — OpenAI**:
   ```env
