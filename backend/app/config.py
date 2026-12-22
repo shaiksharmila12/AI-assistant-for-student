@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     ALLOW_PRIVILEGED_REGISTRATION: bool = True
 
     DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'storage' / 'college_ai.db').as_posix()}"
+    MONGODB_URI: str = ""
+    MONGODB_DATABASE: str = "college_ai"
     CHROMA_PERSIST_DIR: str = str(BASE_DIR / "storage" / "chroma_db")
     UPLOAD_DIR: str = str(BASE_DIR / "storage" / "uploads")
     MAX_UPLOAD_MB: int = 25
