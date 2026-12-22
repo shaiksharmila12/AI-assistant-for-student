@@ -1,7 +1,6 @@
 """ChromaDB vector storage service keeping academic and administrative collections separated."""
 
 from typing import Any, Dict, List, Optional
-import chromadb
 
 from app.config import get_settings
 
@@ -17,6 +16,13 @@ _chroma_client = None
 def _get_client():
     global _chroma_client
     if _chroma_client is None:
+        try:
+            import chromadb
+        except ImportError as exc:
+            raise RuntimeError(
+                "Document vector storage is not installed. "
+                "Install chromadb in an environment that supports the document-RAG features."
+            ) from exc
         settings = get_settings()
         _chroma_client = chromadb.PersistentClient(path=settings.CHROMA_PERSIST_DIR)
     return _chroma_client
